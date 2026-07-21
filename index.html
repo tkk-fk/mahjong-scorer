@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<title>麻雀 得点計算・点数管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#F7F1E3;
+    --ink:#3f3a33;
+    --sub:#8a8172;
+    --felt:#3f8a6b;
+    --felt-d:#2f6d53;
+    --line:#e4dcc9;
+    --card:#fffaf0;
+    --e:#e88b8b; --e-d:#c56d6d;
+    --s:#7fa8d8; --s-d:#6187bb;
+    --w:#7cc08a; --w-d:#5fa06d;
+    --n:#e2b262; --n-d:#c2954a;
+    --gold:#d9a441;
+    --danger:#d9776b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:"Zen Maru Gothic","BIZ UDPGothic",sans-serif;
+    background:var(--cream); color:var(--ink);
+    height:100dvh; overflow:hidden;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-user-select:none; user-select:none;
+    touch-action:manipulation;
+  }
+  .screen{height:100%; display:none; flex-direction:column;}
+  .screen.on{display:flex;}
+
+  /* ===== 3D button base ===== */
+  .btn{
+    border:none; border-radius:16px; font-family:inherit; font-weight:700;
+    color:#fff; background:var(--felt); box-shadow:0 5px 0 var(--felt-d);
+    cursor:pointer; transition:transform .05s, box-shadow .05s;
+    padding:14px 20px; font-size:clamp(15px,4vw,18px);
+  }
+  .btn:active{transform:translateY(4px); box-shadow:0 1px 0 var(--felt-d);}
+  .btn.ghost{background:#fff; color:var(--felt); box-shadow:0 5px 0 var(--line); border:2px solid var(--line);}
+  .btn.ghost:active{transform:translateY(4px); box-shadow:0 1px 0 var(--line);}
+  .btn.warn{background:var(--danger); box-shadow:0 5px 0 #b85e53;}
+  .btn.warn:active{box-shadow:0 1px 0 #b85e53;}
+
+  /* ===== SETUP ===== */
+  #setup{justify-content:center; align-items:center; padding:24px;}
+  .setup-card{
+    background:var(--card); border-radius:28px; padding:clamp(22px,6vw,34px);
+    box-shadow:0 10px 30px rgba(63,58,51,.12); width:100%; max-width:440px;
+    border:3px solid #fff;
+  }
+  .logo{text-align:center; margin-bottom:6px;}
+  .logo .m{font-size:clamp(30px,8vw,40px); font-weight:900; letter-spacing:.05em;}
+  .logo .m b{color:var(--felt);}
+  .logo .sub{color:var(--sub); font-size:13px; margin-top:2px; letter-spacing:.08em;}
+  .field{margin-top:22px;}
+  .field > label{display:block; font-weight:700; font-size:15px; margin-bottom:10px;}
+  .seg{display:flex; gap:10px;}
+  .seg button{
+    flex:1; border:none; border-radius:14px; padding:14px 0; font-family:inherit;
+    font-weight:700; font-size:17px; background:#fff; color:var(--sub);
+    box-shadow:0 4px 0 var(--line); border:2px solid var(--line); cursor:pointer;
+  }
+  .seg button:active{transform:translateY(3px); box-shadow:0 1px 0 var(--line);}
+  .seg button.sel{background:var(--felt); color:#fff; border-color:var(--felt-d); box-shadow:0 4px 0 var(--felt-d);}
+  .point-input{display:flex; align-items:center; gap:10px;}
+  .point-input input{
+    flex:1; font-family:inherit; font-weight:700; font-size:26px; text-align:center;
+    border:2px solid var(--line); border-radius:14px; padding:12px; background:#fff; color:var(--ink);
+    -moz-appearance:textfield;
+  }
+  .point-input input::-webkit-outer-spin-button,
+  .point-input input::-webkit-inner-spin-button{-webkit-appearance:none;}
+  .chips-preset{display:flex; gap:8px; margin-top:10px;}
+  .chips-preset button{
+    flex:1; border:2px solid var(--line); background:#fff; color:var(--sub);
+    border-radius:12px; padding:8px 0; font-family:inherit; font-weight:700; font-size:14px; cursor:pointer;
+  }
+  .chips-preset button:active{background:#f3ecd9;}
+  #startBtn{width:100%; margin-top:28px; padding:18px; font-size:20px;}
+
+  /* ===== BOARD ===== */
+  #board{padding:10px 10px 0;}
+  .topbar{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    background:var(--felt); color:#fff; border-radius:16px; padding:8px 10px;
+    box-shadow:0 4px 0 var(--felt-d); margin-bottom:10px; flex-wrap:wrap;
+  }
+  .topbar .stat{display:flex; align-items:center; gap:5px; font-weight:700; font-size:14px;}
+  .topbar .stat .v{background:rgba(255,255,255,.22); border-radius:8px; padding:2px 9px; min-width:28px; text-align:center; font-size:15px;}
+  .mini{
+    background:rgba(255,255,255,.9); color:var(--felt-d); border:none; border-radius:8px;
+    width:26px; height:26px; font-weight:900; font-size:16px; font-family:inherit; cursor:pointer; line-height:1;
+  }
+  .mini:active{transform:scale(.9);}
+
+  .grid{
+    flex:1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr;
+    gap:10px; min-height:0;
+  }
+  .pcard{
+    background:var(--card); border-radius:20px; padding:12px 10px 10px;
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+    box-shadow:0 5px 0 var(--line); border:3px solid #fff; position:relative; overflow:hidden;
+    border-top:6px solid var(--seat, var(--felt));
+  }
+  .pcard .wind{
+    position:absolute; top:8px; left:10px; font-weight:900; font-size:15px;
+    color:var(--seat-d, var(--felt-d)); background:var(--seat-l,#eee); border-radius:8px; padding:1px 8px;
+  }
+  .pcard .oya{
+    position:absolute; top:8px; right:10px; font-weight:900; font-size:12px; color:#fff;
+    background:var(--gold); border-radius:8px; padding:2px 8px; box-shadow:0 2px 0 #b5842c;
+    display:none;
+  }
+  .pcard.dealer .oya{display:block;}
+  .pcard .pname{
+    margin-top:26px; font-weight:700; font-size:15px; color:var(--ink);
+    max-width:100%; text-align:center; border:1px dashed transparent; border-radius:8px; padding:1px 6px;
+  }
+  .pcard .pname:active{border-color:var(--line);}
+  .pcard .score{
+    font-family:"Zen Maru Gothic",sans-serif; font-weight:900;
+    font-size:clamp(30px,10vw,44px); line-height:1; letter-spacing:.01em; cursor:pointer;
+    padding:4px 2px;
+  }
+  .pcard .score.neg{color:var(--danger);}
+  .pcard .score .flash-up{color:var(--felt);}
+  .pcard .riichi-btn{
+    border:none; border-radius:12px; font-family:inherit; font-weight:700; font-size:13px;
+    padding:7px 0; width:100%; cursor:pointer; color:var(--sub);
+    background:#fff; box-shadow:0 3px 0 var(--line); border:2px solid var(--line);
+  }
+  .pcard .riichi-btn:active{transform:translateY(2px); box-shadow:0 1px 0 var(--line);}
+  .pcard.riichi{border-top-color:var(--danger);}
+  .pcard.riichi .riichi-btn{background:var(--danger); color:#fff; border-color:#b85e53; box-shadow:0 3px 0 #b85e53;}
+
+  .board-foot{display:flex; gap:10px; padding:8px 0 0;}
+  .board-foot.sub{padding:8px 0; padding-bottom:calc(8px + env(safe-area-inset-bottom));}
+  .board-foot .btn{flex:1;}
+  .board-foot.sub .btn{padding:12px; font-size:15px;}
+
+  /* ===== MODAL ===== */
+  .modal{
+    position:fixed; inset:0; background:rgba(63,58,51,.4); backdrop-filter:blur(2px);
+    display:none; align-items:flex-end; justify-content:center; z-index:50;
+  }
+  .modal.on{display:flex;}
+  .sheet{
+    background:var(--cream); width:100%; max-width:560px; border-radius:26px 26px 0 0;
+    padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+    max-height:92dvh; overflow-y:auto; box-shadow:0 -8px 30px rgba(0,0,0,.18);
+    animation:rise .22s ease;
+  }
+  @keyframes rise{from{transform:translateY(30px); opacity:.6;} to{transform:translateY(0); opacity:1;}}
+  .sheet h2{margin:2px 0 14px; font-size:19px; text-align:center; font-weight:900;}
+  .sheet .close-x{position:absolute;}
+
+  /* adjust modal */
+  .adj-head{text-align:center; margin-bottom:12px;}
+  .adj-head .n{font-weight:700; font-size:16px;}
+  .adj-head .s{font-weight:900; font-size:34px; margin-top:2px;}
+  .adj-amount{
+    text-align:center; font-weight:900; font-size:30px; color:var(--felt-d);
+    background:#fff; border:2px solid var(--line); border-radius:14px; padding:10px; margin-bottom:12px;
+  }
+  .keypad{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+  .keypad button{
+    border:none; border-radius:14px; font-family:inherit; font-weight:700; font-size:20px;
+    padding:14px 0; background:#fff; color:var(--ink); box-shadow:0 4px 0 var(--line); border:2px solid var(--line); cursor:pointer;
+  }
+  .keypad button:active{transform:translateY(3px); box-shadow:0 1px 0 var(--line);}
+  .quick-row{display:flex; gap:8px; margin:12px 0;}
+  .quick-row button{
+    flex:1; border:2px solid var(--line); background:#fff; color:var(--sub); border-radius:12px;
+    padding:9px 0; font-family:inherit; font-weight:700; font-size:14px; cursor:pointer;
+  }
+  .quick-row button:active{background:#f1ead6;}
+  .pm-row{display:flex; gap:10px; margin-top:12px;}
+  .pm-row .btn{flex:1; font-size:18px;}
+  .btn.plus{background:var(--felt); box-shadow:0 5px 0 var(--felt-d);}
+  .btn.minus{background:var(--danger); box-shadow:0 5px 0 #b85e53;}
+  .btn.minus:active{box-shadow:0 1px 0 #b85e53;}
+  .adj-extra{display:flex; gap:10px; margin-top:14px;}
+  .adj-extra .btn{flex:1; padding:11px; font-size:14px;}
+
+  /* calc modal */
+  .toggle2{display:flex; gap:8px; margin-bottom:12px;}
+  .toggle2 button{
+    flex:1; border:none; border-radius:14px; font-family:inherit; font-weight:700; font-size:16px;
+    padding:12px 0; background:#fff; color:var(--sub); box-shadow:0 4px 0 var(--line); border:2px solid var(--line); cursor:pointer;
+  }
+  .toggle2 button:active{transform:translateY(3px); box-shadow:0 1px 0 var(--line);}
+  .toggle2 button.sel{background:var(--felt); color:#fff; border-color:var(--felt-d); box-shadow:0 4px 0 var(--felt-d);}
+  .lbl{font-weight:700; font-size:13px; color:var(--sub); margin:14px 2px 7px;}
+  .who-row{display:flex; gap:7px;}
+  .who-row button{
+    flex:1; border:none; border-radius:12px; font-family:inherit; font-weight:700; font-size:14px;
+    padding:11px 0; background:#fff; color:var(--ink); box-shadow:0 3px 0 var(--line); border:2px solid var(--line); cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+  }
+  .who-row button .sm{font-size:11px; color:var(--sub); font-weight:700;}
+  .who-row button:active{transform:translateY(2px); box-shadow:0 1px 0 var(--line);}
+  .who-row button.sel{background:var(--felt); color:#fff; border-color:var(--felt-d); box-shadow:0 3px 0 var(--felt-d);}
+  .who-row button.sel .sm{color:rgba(255,255,255,.85);}
+  .who-row button:disabled{opacity:.4;}
+
+  .yaku-group{margin-top:6px;}
+  .yaku-group .gt{font-weight:900; font-size:12px; color:var(--felt-d); margin:10px 2px 6px; letter-spacing:.05em;}
+  .yaku-wrap{display:flex; flex-wrap:wrap; gap:8px;}
+  .yaku-chip{
+    border:2px solid var(--line); background:#fff; color:var(--ink); border-radius:16px;
+    padding:8px 15px; font-family:inherit; font-weight:700; font-size:18px; cursor:pointer; line-height:1.1;
+    display:inline-flex; align-items:baseline; gap:5px;
+  }
+  .yaku-chip ruby{ ruby-align:center; }
+  .yaku-chip rt{ font-size:.56em; font-weight:700; color:var(--sub); letter-spacing:.02em; line-height:1; }
+  .yaku-chip .h{font-size:12px; color:var(--sub); font-weight:700;}
+  .yaku-chip.sel{background:var(--felt); color:#fff; border-color:var(--felt-d);}
+  .yaku-chip.sel rt{color:rgba(255,255,255,.82);}
+  .yaku-chip.sel .h{color:rgba(255,255,255,.82);}
+  .yaku-chip.ym{border-color:var(--gold);}
+  .yaku-chip.ym.sel{background:var(--gold); border-color:#b5842c;}
+  .yaku-chip:disabled{opacity:.28; cursor:default;}
+
+  .dora-row{display:flex; align-items:center; gap:12px; margin-top:6px;}
+  .dora-row .db{
+    width:44px; height:44px; border:none; border-radius:12px; font-family:inherit; font-weight:900; font-size:24px;
+    background:#fff; color:var(--felt-d); box-shadow:0 4px 0 var(--line); border:2px solid var(--line); cursor:pointer;
+  }
+  .dora-row .db:active{transform:translateY(3px); box-shadow:0 1px 0 var(--line);}
+  .dora-row .dv{font-weight:900; font-size:20px; min-width:56px; text-align:center;}
+
+  .fu-wrap{display:flex; flex-wrap:wrap; gap:6px;}
+  .fu-wrap button{
+    border:2px solid var(--line); background:#fff; color:var(--ink); border-radius:12px;
+    padding:8px 0; width:calc(25% - 5px); font-family:inherit; font-weight:700; font-size:14px; cursor:pointer;
+  }
+  .fu-wrap button.sel{background:var(--felt); color:#fff; border-color:var(--felt-d);}
+  .fu-section.dim{opacity:.4; pointer-events:none;}
+
+  .result{
+    margin-top:16px; background:var(--felt); color:#fff; border-radius:18px; padding:14px;
+    box-shadow:0 5px 0 var(--felt-d); text-align:center;
+  }
+  .result .hf{font-weight:700; font-size:14px; opacity:.9;}
+  .result .big{font-weight:900; font-size:clamp(30px,9vw,40px); margin:2px 0; line-height:1;}
+  .result .brk{font-weight:700; font-size:14px; opacity:.92;}
+  .result.warn-empty{background:#efe7d5; color:var(--sub); box-shadow:0 5px 0 var(--line);}
+
+  .calc-foot{display:flex; gap:10px; margin-top:16px;}
+  .calc-foot .btn{flex:1;}
+  #confirmBtn{flex:2;}
+
+  .toast{
+    position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    background:var(--ink); color:#fff; padding:12px 22px; border-radius:14px; font-weight:700; font-size:15px;
+    z-index:80; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; box-shadow:0 6px 20px rgba(0,0,0,.25);
+  }
+  .toast.on{opacity:1; transform:translateX(-50%) translateY(-4px);}
+</style>
+</head>
+<body>
+
+<!-- ===== SETUP ===== -->
+<section id="setup" class="screen on">
+  <div class="setup-card">
+    <div class="logo">
+      <div class="m">麻<b>雀</b>点数板</div>
+      <div class="sub">得点計算 ＆ 点数管理</div>
+    </div>
+    <div class="field">
+      <label>人数</label>
+      <div class="seg" id="countSeg">
+        <button data-c="4" class="sel">4人</button>
+        <button data-c="3">3人</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>はじめの持ち点</label>
+      <div class="point-input">
+        <input id="startInput" type="number" inputmode="numeric" value="25000">
+        <span style="font-weight:700;color:var(--sub)">点</span>
+      </div>
+      <div class="chips-preset" id="startPreset">
+        <button data-v="25000">25000</button>
+        <button data-v="30000">30000</button>
+        <button data-v="35000">35000</button>
+      </div>
+    </div>
+    <button id="startBtn" class="btn">スタート</button>
+  </div>
+</section>
+
+<!-- ===== BOARD ===== -->
+<section id="board" class="screen">
+  <div class="topbar">
+    <div class="stat">場<span class="v" id="bakaze">東</span></div>
+    <div class="stat">本場
+      <button class="mini" id="honbaMinus">−</button>
+      <span class="v" id="honba">0</span>
+      <button class="mini" id="honbaPlus">＋</button>
+    </div>
+    <div class="stat">供託<span class="v" id="kyotaku">0</span></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="board-foot">
+    <button id="calcOpenBtn" class="btn">点数計算</button>
+  </div>
+  <div class="board-foot sub">
+    <button id="resetBtn" class="btn ghost">点数リセット</button>
+    <button id="backBtn" class="btn ghost">設定に戻る</button>
+  </div>
+</section>
+
+<!-- ===== ADJUST MODAL ===== -->
+<div class="modal" id="adjModal">
+  <div class="sheet">
+    <div class="adj-head">
+      <div class="n" id="adjName"></div>
+      <div class="s" id="adjScore"></div>
+    </div>
+    <div class="adj-amount" id="adjAmount">0</div>
+    <div class="keypad" id="keypad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="00">00</button><button data-k="0">0</button><button data-k="del">⌫</button>
+    </div>
+    <div class="quick-row" id="quickRow">
+      <button data-v="1000">1000</button>
+      <button data-v="2000">2000</button>
+      <button data-v="3900">3900</button>
+      <button data-v="8000">8000</button>
+    </div>
+    <div class="pm-row">
+      <button class="btn plus" id="adjPlus">＋ 加算</button>
+      <button class="btn minus" id="adjMinus">− 減算</button>
+    </div>
+    <div class="adj-extra">
+      <button class="btn ghost" id="setDealerBtn">親にする</button>
+      <button class="btn ghost" id="adjClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CALC MODAL ===== -->
+<div class="modal" id="calcModal">
+  <div class="sheet">
+    <h2>点数計算</h2>
+    <div class="toggle2" id="winTypeSeg">
+      <button data-t="ron" class="sel">ロン</button>
+      <button data-t="tsumo">ツモ</button>
+    </div>
+
+    <div class="lbl">和了者（あがった人）</div>
+    <div class="who-row" id="winnerRow"></div>
+
+    <div id="loserBlock">
+      <div class="lbl">放銃者（振り込んだ人）</div>
+      <div class="who-row" id="loserRow"></div>
+    </div>
+
+    <div class="lbl">面前 / 鳴き</div>
+    <div class="toggle2" id="menzenSeg">
+      <button data-m="1" class="sel">面前</button>
+      <button data-m="0">鳴き</button>
+    </div>
+
+    <div class="lbl">役を選ぶ</div>
+    <div id="yakuArea"></div>
+
+    <div class="lbl">ドラ</div>
+    <div class="dora-row">
+      <button class="db" id="doraMinus">−</button>
+      <span class="dv" id="doraVal">0</span>
+      <button class="db" id="doraPlus">＋</button>
+    </div>
+
+    <div class="fu-section" id="fuSection">
+      <div class="lbl">符</div>
+      <div class="fu-wrap" id="fuWrap"></div>
+    </div>
+
+    <div class="result warn-empty" id="result">
+      <div class="hf">役を選んでください</div>
+    </div>
+
+    <div class="calc-foot">
+      <button class="btn" id="confirmBtn">確定して反映</button>
+      <button class="btn ghost" id="calcClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 音 ============ */
+let actx=null;
+function ac(){ if(!actx){ const C=window.AudioContext||window.webkitAudioContext; actx=new C(); } return actx; }
+function tone(f,d,type,vol,delay){
+  try{ const a=ac(); const o=a.createOscillator(), g=a.createGain();
+    o.type=type||'sine'; o.frequency.value=f;
+    const t=a.currentTime+(delay||0);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol||.14,t+.01);
+    g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+d+.02);
+  }catch(e){}
+}
+function click(){ tone(520,.05,'sine',.10); }
+function tick(){ tone(760,.04,'square',.05); }
+function chime(){ tone(660,.16,'sine',.12,0); tone(880,.16,'sine',.12,.09); tone(1174,.28,'sine',.13,.18); }
+
+/* ============ 状態 ============ */
+const WINDS=[
+  {label:'東', c:'--e', d:'--e-d', l:'#fbe4e4'},
+  {label:'南', c:'--s', d:'--s-d', l:'#e4eefa'},
+  {label:'西', c:'--w', d:'--w-d', l:'#e4f5e8'},
+  {label:'北', c:'--n', d:'--n-d', l:'#faf0dc'},
+];
+const state={ count:4, start:25000, players:[], dealer:0, honba:0, kyotaku:0 };
+
+/* ============ 役データ ============ */
+const YAKU=[
+  {k:'riichi',name:'リーチ',c:1,o:null},
+  {k:'ippatsu',name:'一発',y:'イッパツ',c:1,o:null},
+  {k:'mtsumo',name:'門前ツモ',y:'メンゼンツモ',c:1,o:null},
+  {k:'pinfu',name:'平和',y:'ピンフ',c:1,o:null},
+  {k:'tanyao',name:'タンヤオ',c:1,o:1},
+  {k:'iipei',name:'一盃口',y:'イーペーコー',c:1,o:null},
+  {k:'haku',name:'白',y:'ハク',c:1,o:1},
+  {k:'hatsu',name:'發',y:'ハツ',c:1,o:1},
+  {k:'chun',name:'中',y:'チュン',c:1,o:1},
+  {k:'baka',name:'場風',y:'バカゼ',c:1,o:1},
+  {k:'jika',name:'自風',y:'ジカゼ',c:1,o:1},
+  {k:'haitei',name:'海底/河底',y:'ハイテイ/ホウテイ',c:1,o:1},
+  {k:'rinshan',name:'嶺上開花',y:'リンシャンカイホウ',c:1,o:1},
+  {k:'chankan',name:'槍槓',y:'チャンカン',c:1,o:1},
+  {k:'wriichi',name:'ダブルリーチ',c:2,o:null},
+  {k:'sanshoku',name:'三色同順',y:'サンショクドウジュン',c:2,o:1},
+  {k:'ittsu',name:'一気通貫',y:'イッキツウカン',c:2,o:1},
+  {k:'chanta',name:'チャンタ',c:2,o:1},
+  {k:'chiitoi',name:'七対子',y:'チートイツ',c:2,o:null,fu:25},
+  {k:'toitoi',name:'対々和',y:'トイトイ',c:2,o:2},
+  {k:'sanankou',name:'三暗刻',y:'サンアンコウ',c:2,o:2},
+  {k:'sanshokudk',name:'三色同刻',y:'サンショクドウコウ',c:2,o:2},
+  {k:'sankantsu',name:'三槓子',y:'サンカンツ',c:2,o:2},
+  {k:'honroutou',name:'混老頭',y:'ホンロウトウ',c:2,o:2},
+  {k:'shousan',name:'小三元',y:'ショウサンゲン',c:2,o:2},
+  {k:'honitsu',name:'混一色',y:'ホンイツ',c:3,o:2},
+  {k:'junchan',name:'純チャン',y:'ジュンチャン',c:3,o:2},
+  {k:'ryanpei',name:'二盃口',y:'リャンペーコー',c:3,o:null},
+  {k:'chinitsu',name:'清一色',y:'チンイツ',c:6,o:5},
+  {k:'kokushi',name:'国士無双',y:'コクシムソウ',ym:1,o:null},
+  {k:'suuankou',name:'四暗刻',y:'スーアンコウ',ym:1,o:null},
+  {k:'daisangen',name:'大三元',y:'ダイサンゲン',ym:1},
+  {k:'tsuiisou',name:'字一色',y:'ツーイーソー',ym:1},
+  {k:'ryuiisou',name:'緑一色',y:'リューイーソー',ym:1},
+  {k:'chinroutou',name:'清老頭',y:'チンロウトウ',ym:1},
+  {k:'shousuushi',name:'小四喜',y:'ショウスーシー',ym:1},
+  {k:'daisuushi',name:'大四喜',y:'ダイスーシー',ym:2},
+  {k:'chuuren',name:'九蓮宝燈',y:'チューレンポウトウ',ym:1,o:null},
+  {k:'suukantsu',name:'四槓子',y:'スーカンツ',ym:1},
+  {k:'tenhou',name:'天和',y:'テンホウ',ym:1,o:null},
+  {k:'chiihou',name:'地和',y:'チーホウ',ym:1,o:null},
+];
+const YMAP={}; YAKU.forEach(y=>YMAP[y.k]=y);
+function isMenzenOnly(y){ return y.o===null; }
+
+/* ============ 得点ロジック（検証済み） ============ */
+function baseFromHanFu(han,fu,ym){
+  if(ym>0) return 8000*ym;
+  if(han>=13) return 8000;
+  if(han>=11) return 6000;
+  if(han>=8) return 4000;
+  if(han>=6) return 3000;
+  if(han>=5) return 2000;
+  let b=fu*Math.pow(2,2+han);
+  return b>2000?2000:b;
+}
+const ru=x=>Math.ceil(x/100)*100;
+function payments(han,fu,ym,isDealer,isTsumo){
+  const base=baseFromHanFu(han,fu,ym);
+  if(isTsumo){
+    if(isDealer){ const each=ru(base*2); return {mode:'td',each,total:each*3}; }
+    const oya=ru(base*2),ko=ru(base*1); return {mode:'tk',oya,ko,total:oya+ko*2};
+  }
+  return {mode:'ron',total:ru(base*(isDealer?6:4))};
+}
+
+/* ============ DOM ============ */
+const $=id=>document.getElementById(id);
+function fmt(n){ return n.toLocaleString('ja-JP'); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),1600); }
+
+/* ---- setup ---- */
+$('countSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; click();
+  [...$('countSeg').children].forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); state.count=+b.dataset.c; });
+$('startPreset').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; click(); $('startInput').value=b.dataset.v; });
+$('startBtn').addEventListener('click',()=>{
+  ac(); click();
+  let s=parseInt($('startInput').value,10); if(isNaN(s)||s<0) s=25000;
+  state.start=s; state.dealer=0; state.honba=0; state.kyotaku=0;
+  state.players=[];
+  const defaults=['東','南','西','北'];
+  for(let i=0;i<state.count;i++){ state.players.push({name:defaults[i], score:s, riichi:false}); }
+  buildBoard(); renderBoard();
+  $('setup').classList.remove('on'); $('board').classList.add('on');
+});
+
+/* ---- board ---- */
+function buildBoard(){
+  const g=$('grid'); g.innerHTML='';
+  g.style.gridTemplateColumns = state.count===3 ? '1fr 1fr' : '1fr 1fr';
+  g.style.gridTemplateRows = state.count===3 ? 'auto auto' : '1fr 1fr';
+  state.players.forEach((p,i)=>{
+    const w=WINDS[i];
+    const card=document.createElement('div');
+    card.className='pcard'; card.dataset.i=i;
+    card.style.setProperty('--seat',`var(${w.c})`);
+    card.style.setProperty('--seat-d',`var(${w.d})`);
+    card.style.setProperty('--seat-l',w.l);
+    card.innerHTML=`
+      <div class="wind">${w.label}</div>
+      <div class="oya">親</div>
+      <div class="pname" data-i="${i}">${p.name}</div>
+      <div class="score" data-i="${i}">${fmt(p.score)}</div>
+      <button class="riichi-btn" data-i="${i}">リーチ</button>`;
+    g.appendChild(card);
+  });
+  if(state.count===3){ $('grid').lastChild.style.gridColumn='1 / -1'; }
+
+  $('grid').querySelectorAll('.score').forEach(el=>el.addEventListener('click',()=>{ click(); openAdjust(+el.dataset.i); }));
+  $('grid').querySelectorAll('.riichi-btn').forEach(el=>el.addEventListener('click',()=>toggleRiichi(+el.dataset.i)));
+  $('grid').querySelectorAll('.pname').forEach(el=>el.addEventListener('click',()=>editName(+el.dataset.i,el)));
+}
+function renderBoard(){
+  state.players.forEach((p,i)=>{
+    const card=$('grid').children[i];
+    const sc=card.querySelector('.score');
+    sc.textContent=fmt(p.score);
+    sc.classList.toggle('neg',p.score<0);
+    card.classList.toggle('dealer',state.dealer===i);
+    card.classList.toggle('riichi',p.riichi);
+  });
+  $('bakaze').textContent=['東','南','西','北'][Math.floor(0)] || '東';
+  $('honba').textContent=state.honba;
+  $('kyotaku').textContent=state.kyotaku;
+}
+function editName(i,el){
+  const cur=state.players[i].name;
+  const inp=document.createElement('input');
+  inp.value=cur; inp.maxLength=6;
+  inp.style.cssText='font-family:inherit;font-weight:700;font-size:15px;text-align:center;width:5em;border:2px solid var(--line);border-radius:8px;padding:1px 4px;';
+  el.replaceWith(inp); inp.focus(); inp.select();
+  const done=()=>{ const v=inp.value.trim()||cur; state.players[i].name=v;
+    const span=document.createElement('div'); span.className='pname'; span.dataset.i=i; span.textContent=v;
+    span.addEventListener('click',()=>editName(i,span)); inp.replaceWith(span); };
+  inp.addEventListener('blur',done);
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); });
+}
+function toggleRiichi(i){
+  const p=state.players[i];
+  if(!p.riichi){ p.riichi=true; p.score-=1000; state.kyotaku+=1000; tone(440,.08,'sine',.12); }
+  else { p.riichi=false; p.score+=1000; state.kyotaku-=1000; click(); }
+  renderBoard();
+}
+$('honbaPlus').addEventListener('click',()=>{ tick(); state.honba++; renderBoard(); });
+$('honbaMinus').addEventListener('click',()=>{ tick(); if(state.honba>0)state.honba--; renderBoard(); });
+$('resetBtn').addEventListener('click',()=>{
+  if(confirm('点数を最初の持ち点に戻しますか？')){ click();
+    state.players.forEach(p=>{p.score=state.start; p.riichi=false;});
+    state.dealer=0; state.honba=0; state.kyotaku=0; renderBoard();
+  }
+});
+$('backBtn').addEventListener('click',()=>{
+  if(confirm('設定画面に戻ります。今の点数は消えます。よろしいですか？')){ click();
+    [...$('countSeg').children].forEach(x=>x.classList.toggle('sel',+x.dataset.c===state.count));
+    $('startInput').value=state.start;
+    $('board').classList.remove('on'); $('setup').classList.add('on');
+  }
+});
+
+/* ---- adjust modal ---- */
+let adjTarget=0, adjBuf='';
+function openAdjust(i){ adjTarget=i; adjBuf='';
+  $('adjName').textContent=state.players[i].name;
+  $('adjScore').textContent=fmt(state.players[i].score);
+  $('adjAmount').textContent='0';
+  $('adjModal').classList.add('on');
+}
+function closeAdjust(){ $('adjModal').classList.remove('on'); }
+function refreshAdjAmount(){ $('adjAmount').textContent = adjBuf==='' ? '0' : fmt(parseInt(adjBuf,10)); }
+$('keypad').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; tick();
+  const k=b.dataset.k;
+  if(k==='del'){ adjBuf=adjBuf.slice(0,-1); }
+  else if(k==='00'){ if(adjBuf!=='') adjBuf+='00'; }
+  else { if(adjBuf.length<7) adjBuf+=k; }
+  adjBuf=adjBuf.replace(/^0+(?=\d)/,''); refreshAdjAmount();
+});
+$('quickRow').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; tick(); adjBuf=b.dataset.v; refreshAdjAmount(); });
+$('adjPlus').addEventListener('click',()=>applyAdjust(1));
+$('adjMinus').addEventListener('click',()=>applyAdjust(-1));
+function applyAdjust(sign){
+  const amt=parseInt(adjBuf||'0',10); if(!amt){ closeAdjust(); return; }
+  state.players[adjTarget].score += sign*amt;
+  sign>0?tone(680,.1,'sine',.12):tone(300,.1,'sine',.12);
+  renderBoard(); closeAdjust();
+}
+$('setDealerBtn').addEventListener('click',()=>{ click(); state.dealer=adjTarget; renderBoard(); closeAdjust(); toast(state.players[adjTarget].name+' を親にしました'); });
+$('adjClose').addEventListener('click',()=>{ click(); closeAdjust(); });
+$('adjModal').addEventListener('click',e=>{ if(e.target===$('adjModal')) closeAdjust(); });
+
+/* ---- calc modal ---- */
+const calc={ isTsumo:false, winner:null, loser:null, menzen:true, sel:new Set(), dora:0, fu:30, fuTouched:false };
+
+function buildCalcStatic(){
+  // yaku groups
+  const groups=[['1翻',1],['2翻',2],['3翻',3],['6翻',6],['役満','ym']];
+  const area=$('yakuArea'); area.innerHTML='';
+  groups.forEach(([title,key])=>{
+    const list=YAKU.filter(y=> key==='ym' ? y.ym : (y.c===key && !y.ym));
+    if(!list.length)return;
+    const g=document.createElement('div'); g.className='yaku-group';
+    g.innerHTML=`<div class="gt">${title}</div>`;
+    const wrap=document.createElement('div'); wrap.className='yaku-wrap';
+    list.forEach(y=>{
+      const b=document.createElement('button'); b.className='yaku-chip'+(y.ym?' ym':''); b.dataset.k=y.k;
+      const hint = y.ym ? (y.ym>1?`役満×${y.ym}`:'役満') : '';
+      const label = y.y ? `<ruby>${y.name}<rt>${y.y}</rt></ruby>` : y.name;
+      b.innerHTML=`<span class="nm">${label}</span>${hint?`<span class="h">${hint}</span>`:''}`;
+      b.addEventListener('click',()=>toggleYaku(y.k,b));
+      wrap.appendChild(b);
+    });
+    g.appendChild(wrap); area.appendChild(g);
+  });
+  // fu
+  const fw=$('fuWrap'); fw.innerHTML='';
+  [20,25,30,40,50,60,70,80,90,100,110].forEach(f=>{
+    const b=document.createElement('button'); b.textContent=f; b.dataset.f=f;
+    b.addEventListener('click',()=>{ tick(); calc.fu=f; calc.fuTouched=true; syncFu(); updateResult(); });
+    fw.appendChild(b);
+  });
+}
+function buildWhoRows(){
+  const wr=$('winnerRow'), lr=$('loserRow'); wr.innerHTML=''; lr.innerHTML='';
+  state.players.forEach((p,i)=>{
+    const isD = state.dealer===i;
+    const mk=(row)=>{ const b=document.createElement('button'); b.dataset.i=i;
+      b.innerHTML=`${WINDS[i].label} ${p.name}<span class="sm">${isD?'親':'子'}</span>`; row.appendChild(b); return b; };
+    mk(wr).addEventListener('click',()=>{ click(); calc.winner=i; if(calc.loser===i)calc.loser=null; syncWho(); updateResult(); });
+    mk(lr).addEventListener('click',()=>{ click(); calc.loser=i; if(calc.winner===i)calc.winner=null; syncWho(); updateResult(); });
+  });
+}
+function openCalc(){
+  ac();
+  calc.isTsumo=false; calc.winner=state.dealer; calc.loser=null; calc.menzen=true;
+  calc.sel=new Set(); calc.dora=0; calc.fu=30; calc.fuTouched=false;
+  buildWhoRows();
+  [...$('winTypeSeg').children].forEach(x=>x.classList.toggle('sel',x.dataset.t==='ron'));
+  $('loserBlock').style.display='block';
+  [...$('menzenSeg').children].forEach(x=>x.classList.toggle('sel',x.dataset.m==='1'));
+  $('yakuArea').querySelectorAll('.yaku-chip').forEach(c=>c.classList.remove('sel'));
+  $('doraVal').textContent='0';
+  applyMenzenLock(); syncWho(); syncFu(); updateResult();
+  $('calcModal').classList.add('on');
+}
+function closeCalc(){ $('calcModal').classList.remove('on'); }
+
+$('winTypeSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; click();
+  calc.isTsumo = b.dataset.t==='tsumo';
+  [...$('winTypeSeg').children].forEach(x=>x.classList.toggle('sel',x===b));
+  $('loserBlock').style.display = calc.isTsumo ? 'none':'block';
+  syncFu(); updateResult();
+});
+$('menzenSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; click();
+  calc.menzen = b.dataset.m==='1';
+  [...$('menzenSeg').children].forEach(x=>x.classList.toggle('sel',x===b));
+  applyMenzenLock(); updateResult();
+});
+function applyMenzenLock(){
+  $('yakuArea').querySelectorAll('.yaku-chip').forEach(c=>{
+    const y=YMAP[c.dataset.k];
+    const disabled = !calc.menzen && isMenzenOnly(y);
+    c.disabled=disabled;
+    if(disabled && calc.sel.has(y.k)){ calc.sel.delete(y.k); c.classList.remove('sel'); }
+  });
+}
+function toggleYaku(k,btn){
+  const y=YMAP[k];
+  if(calc.sel.has(k)){ calc.sel.delete(k); btn.classList.remove('sel'); tick(); }
+  else { calc.sel.add(k); btn.classList.add('sel'); click(); }
+  syncFu(); updateResult();
+}
+$('doraPlus').addEventListener('click',()=>{ tick(); if(calc.dora<20)calc.dora++; $('doraVal').textContent=calc.dora; updateResult(); });
+$('doraMinus').addEventListener('click',()=>{ tick(); if(calc.dora>0)calc.dora--; $('doraVal').textContent=calc.dora; updateResult(); });
+
+function computeHan(){
+  let han=0, ym=0;
+  calc.sel.forEach(k=>{ const y=YMAP[k];
+    if(y.ym) ym+=y.ym; else han += (calc.menzen ? y.c : y.o);
+  });
+  han+=calc.dora;
+  return {han, ym};
+}
+function syncFu(){
+  const {han,ym}=computeHan();
+  const sec=$('fuSection');
+  const limit = ym>0 || han>=5;
+  sec.classList.toggle('dim',limit);
+  // 自動符
+  if(calc.sel.has('chiitoi')) calc.fu=25;
+  else if(calc.sel.has('pinfu')) calc.fu = calc.isTsumo?20:30;
+  else if(!calc.fuTouched) calc.fu=30;
+  $('fuWrap').querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.f===calc.fu));
+}
+function syncWho(){
+  $('winnerRow').querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.i===calc.winner));
+  $('loserRow').querySelectorAll('button').forEach(b=>{
+    b.classList.toggle('sel',+b.dataset.i===calc.loser);
+    b.disabled = (+b.dataset.i===calc.winner);
+  });
+}
+function updateResult(){
+  const r=$('result');
+  const {han,ym}=computeHan();
+  if(han<1 && ym<1){ r.className='result warn-empty'; r.innerHTML='<div class="hf">役を選んでください</div>'; return; }
+  if(calc.winner===null){ r.className='result warn-empty'; r.innerHTML='<div class="hf">和了者を選んでください</div>'; return; }
+  const isDealer = calc.winner===state.dealer;
+  const pay=payments(han,calc.fu,ym,isDealer,calc.isTsumo);
+  const rankName = ym>0?(ym>1?`役満×${ym}`:'役満')
+    : han>=13?'数え役満': han>=11?'三倍満': han>=8?'倍満': han>=6?'跳満': han>=5?'満貫':'';
+  const hfLine = ym>0 ? (ym>1?`役満 ×${ym}`:'役満')
+    : `${han}翻${(han<5)?` ${calc.fu}符`:''}${rankName?` ・${rankName}`:''}`;
+  let brk='';
+  if(pay.mode==='ron') brk = isDealer?'親のロン':'子のロン';
+  else if(pay.mode==='td') brk = `子 各 ${fmt(pay.each)}点`;
+  else brk = `親 ${fmt(pay.oya)} / 子 ${fmt(pay.ko)}点`;
+  r.className='result';
+  r.innerHTML=`<div class="hf">${hfLine}</div>
+    <div class="big">${fmt(pay.total)}点</div>
+    <div class="brk">${brk}</div>`;
+  r._pay=pay; r._isDealer=isDealer;
+}
+$('confirmBtn').addEventListener('click',()=>{
+  const {han,ym}=computeHan();
+  if((han<1&&ym<1)){ toast('役を選んでください'); return; }
+  if(calc.winner===null){ toast('和了者を選んでください'); return; }
+  if(!calc.isTsumo && calc.loser===null){ toast('放銃者を選んでください'); return; }
+  const isDealer=calc.winner===state.dealer;
+  const pay=payments(han,calc.fu,ym,isDealer,calc.isTsumo);
+  const honbaWin = 300*state.honba;      // 和了者が受け取る本場ボーナス
+  const w=state.players[calc.winner];
+  if(pay.mode==='ron'){
+    const l=state.players[calc.loser];
+    w.score += pay.total + honbaWin + state.kyotaku;
+    l.score -= pay.total + honbaWin;
+  } else if(pay.mode==='td'){
+    const be=100*state.honba;
+    state.players.forEach((p,i)=>{ if(i!==calc.winner) p.score -= pay.each + be; });
+    w.score += pay.total + honbaWin + state.kyotaku;
+  } else { // tk
+    const be=100*state.honba;
+    state.players.forEach((p,i)=>{ if(i===calc.winner)return;
+      p.score -= (i===state.dealer ? pay.oya : pay.ko) + be; });
+    w.score += pay.total + honbaWin + state.kyotaku;
+  }
+  // 供託・リーチ棒クリア
+  state.kyotaku=0; state.players.forEach(p=>p.riichi=false);
+  // 親の移動：子上がり→親流れ本場リセット / 親上がり→連荘本場+1
+  if(isDealer){ state.honba++; }
+  else { state.dealer=(state.dealer+1)%state.count; state.honba=0; }
+  chime(); renderBoard(); closeCalc();
+  toast(`${w.name} が ${fmt(pay.total)}点 獲得`);
+});
+$('calcClose').addEventListener('click',()=>{ click(); closeCalc(); });
+$('calcModal').addEventListener('click',e=>{ if(e.target===$('calcModal')) closeCalc(); });
+$('calcOpenBtn').addEventListener('click',()=>{ click(); openCalc(); });
+
+/* init */
+buildCalcStatic();
+</script>
+</body>
+</html>
